@@ -659,12 +659,12 @@ const CUSTOM_MP3_BASE64_2 = "data:audio/mpeg;base64,SUQzAwAAAABvdlRZRVIAAAAFAAAA
     sessionToken: "",
     users: {},
     authMode: "login",
-    mode: "local",
+    mode: "firebase",
     activeRoomId: "CORE-SYS",
     rooms: [],
     messages: [],
     seenIds: new Set(),
-    cloud: { fbUrl: "", fbSecret: "", sbUrl: "", sbKey: "" },
+    cloud: { fbUrl: "https://omegamessenger-216bb-default-rtdb.firebaseio.com", fbSecret: "", sbUrl: "", sbKey: "" },
     onlineStatus: navigator.onLine !== false,
     offlineSim: false,
     muted: false,
@@ -1130,13 +1130,35 @@ const CUSTOM_MP3_BASE64_2 = "data:audio/mpeg;base64,SUQzAwAAAABvdlRZRVIAAAAFAAAA
   }
 
   async function ingestRemoteMessage(m) {
-    if (!m || !m.id || state.seenIds.has(m.id)) return false;
+    if (!m || !m.id) return false;
+
+    // Уже есть — обновляем (реакции/статус могут измениться), но не считаем новым
+    if (state.seenIds.has(m.id)) {
+      const existing = state.messages.find((x) => x.id === m.id);
+      if (existing && m.reactions &&
+          JSON.stringify(existing.reactions || {}) !== JSON.stringify(m.reactions)) {
+        existing.reactions = m.reactions;
+        await idbPut("messages", existing);
+        return "updated";
+      }
+      return false;
+    }
+
     state.seenIds.add(m.id);
-    state.messages.push(m);
+    const msg = { ...m, status: m.status || "DELIVERED" };
+    state.messages.push(msg);
     state.messages.sort((a, b) => a.ts - b.ts);
-    await idbPut("messages", m);
-    if (m.roomId !== state.activeRoomId) {
-      const r = state.rooms.find((x) => x.id === m.roomId);
+    await idbPut("messages", msg);
+
+    // Если комната неизвестна — создаём её (кросс-устройство: новая комната)
+    if (!state.rooms.some((r) => r.id === msg.roomId)) {
+      const nr = { id: msg.roomId, name: msg.roomId, unread: 0 };
+      state.rooms.push(nr);
+      await idbPut("rooms", nr);
+    }
+
+    if (msg.roomId !== state.activeRoomId) {
+      const r = state.rooms.find((x) => x.id === msg.roomId);
       if (r) {
         r.unread = (r.unread || 0) + 1;
         await idbPut("rooms", r);
@@ -1620,7 +1642,11 @@ const CUSTOM_MP3_BASE64_2 = "data:audio/mpeg;base64,SUQzAwAAAABvdlRZRVIAAAAFAAAA
       if (savedSessionUser && state.sessionToken) state.handle = savedSessionUser;
       else if (metaMap.handle && state.sessionToken) state.handle = metaMap.handle;
       if (metaMap.mode) state.mode = metaMap.mode;
-      if (metaMap.cloud && typeof metaMap.cloud === "object") state.cloud = { ...state.cloud, ...metaMap.cloud };
+      if (metaMap.cloud && typeof metaMap.cloud === "object") {
+        state.cloud = { ...state.cloud, ...metaMap.cloud };
+        // Сохранённый встроенный Firebase-URL не затирается пустым
+        if (!state.cloud.fbUrl) state.cloud.fbUrl = "https://omegamessenger-216bb-default-rtdb.firebaseio.com";
+      }
 
       state.rooms = await idbGetAll("rooms");
       state.messages = (await idbGetAll("messages")).sort((a, b) => a.ts - b.ts);
