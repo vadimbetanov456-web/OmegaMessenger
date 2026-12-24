@@ -247,6 +247,28 @@
     display: flex; gap: 8px; align-items: flex-end; flex-shrink: 0;
   }
   .composer textarea { min-height: 42px; max-height: 120px; resize: none; flex: 1; }
+  .composer-tools { display: flex; gap: 4px; align-items: center; }
+  .composer-tools .btn { padding: 6px 8px; font-size: 11px; min-height: 34px; }
+  .composer-tools .btn.recording { background: linear-gradient(180deg, #e05252 0%, #8b2323 100%); border-color: #f08686; animation: pulse-rec 1s infinite; }
+  @keyframes pulse-rec { 0%, 100% { opacity: 1; } 50% { opacity: 0.6; } }
+
+  .msg-attachment { margin-top: 4px; }
+  .msg-attachment img { max-width: 100%; max-height: 200px; border: 1px solid var(--line-1); cursor: pointer; }
+  .msg-voice { display: flex; align-items: center; gap: 8px; padding: 6px 8px; background: var(--bg-1); border: 1px solid var(--line-1); margin-top: 4px; }
+  .msg-voice audio { height: 32px; flex: 1; }
+
+  .avatar-upload { position: relative; cursor: pointer; }
+  .avatar-upload input[type="file"] { display: none; }
+  .profile-avatar.has-img { background-size: cover; background-position: center; }
+  .msg-avatar { width: 24px; height: 24px; border: 1px solid var(--line-1); background-size: cover; background-position: center; flex-shrink: 0; display: grid; place-items: center; font-size: 9px; font-family: var(--font-mono); font-weight: 800; }
+
+  .notif-banner {
+    position: fixed; top: 60px; left: 50%; transform: translateX(-50%);
+    padding: 10px 16px; background: var(--bg-2); border: 1px solid var(--accent-hi);
+    font-size: 12px; font-weight: 700; z-index: 9000; display: none;
+    max-width: 90vw; box-shadow: 0 4px 20px rgba(0,0,0,0.7);
+  }
+  .notif-banner.show { display: block; }
 
   .log-drawer {
     height: 126px; border-top: 1px solid var(--line-1); background: var(--bg-0);
@@ -313,6 +335,7 @@
     }
     .composer textarea { min-height: 44px; font-size: 16px; }
     .composer .btn { padding: 10px 14px; font-size: 13px; }
+    .composer-tools .btn { padding: 8px 6px; font-size: 16px; min-width: 38px; }
 
     .log-drawer { display: none; }
 
@@ -556,7 +579,10 @@
   <div class="shell">
     <aside class="sidebar" id="sidebar">
       <div class="profile-box recessed">
-        <div class="profile-avatar" id="avatarInitials">OM</div>
+        <div class="profile-avatar avatar-upload" id="avatarUploadBtn" title="Нажмите для смены аватарки">
+          <div class="profile-avatar" id="avatarInitials" style="width:100%;height:100%;border:none;">OM</div>
+          <input type="file" id="avatarFileInput" accept="image/*" />
+        </div>
         <div class="profile-meta">
           <div class="profile-label" style="display:flex;align-items:center;gap:6px;">
             <span>АККАУНТ</span>
@@ -609,7 +635,12 @@
 
       <form class="composer" id="composerForm">
         <textarea id="msgInput" rows="1" maxlength="1000" placeholder="Введите сообщение... (Enter — отправить)"></textarea>
+        <div class="composer-tools">
+          <button class="btn sm" type="button" id="btnPhoto" title="Отправить фото">📷</button>
+          <button class="btn sm" type="button" id="btnVoice" title="Записать голосовое">🎤</button>
+        </div>
         <button class="btn amber" type="submit">ОТПРАВИТЬ</button>
+        <input type="file" id="photoFileInput" accept="image/*" style="display:none" />
       </form>
 
       <div class="log-drawer" id="logDrawer"></div>
@@ -708,6 +739,7 @@
   </div>
 
   <div class="toast" id="toast"></div>
+  <div class="notif-banner" id="notifBanner"></div>
 
 <script>
 (() => {
@@ -741,8 +773,44 @@ const CUSTOM_MP3_BASE64_2 = "data:audio/mpeg;base64,SUQzAwAAAABvdlRZRVIAAAAFAAAA
     searchQuery: "",
     pollTimer: null,
     rtSocket: null,
-    logs: []
+    logs: [],
+    avatar: "",
+    notificationsEnabled: false
   };
+
+  // Голосовые записи
+  let mediaRecorder = null;
+  let audioChunks = [];
+  let isRecording = false;
+
+  // Уведомления
+  function requestNotificationPermission() {
+    if (!("Notification" in window)) return;
+    if (Notification.permission === "default") {
+      Notification.requestPermission().then((perm) => {
+        state.notificationsEnabled = perm === "granted";
+        idbPut("meta", { key: "notificationsEnabled", value: state.notificationsEnabled });
+      });
+    } else {
+      state.notificationsEnabled = Notification.permission === "granted";
+    }
+  }
+
+  function showNotification(title, body) {
+    // In-app баннер
+    const banner = document.getElementById("notifBanner");
+    if (banner) {
+      banner.textContent = `${title}: ${body}`;
+      banner.classList.add("show");
+      setTimeout(() => banner.classList.remove("show"), 3500);
+    }
+    // Push уведомление
+    if (state.notificationsEnabled && Notification.permission === "granted" && document.hidden) {
+      try {
+        new Notification(title, { body, icon: "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' fill='%231d222b'/%3E%3Crect x='25' y='25' width='14' height='14' fill='%233566ff'/%3E%3C/svg%3E" });
+      } catch (_) {}
+    }
+  }
 
   let toastTimer = null;
   function showToast(text) {
@@ -1140,6 +1208,7 @@ const CUSTOM_MP3_BASE64_2 = "data:audio/mpeg;base64,SUQzAwAAAABvdlRZRVIAAAAFAAAA
     await idbPut("meta", { key: "users", value: state.users });
     await idbPut("meta", { key: "handle", value: state.handle });
     await idbPut("meta", { key: "sessionToken", value: state.sessionToken });
+    if (state.avatar) await idbPut("meta", { key: "avatar", value: state.avatar });
     sessionStorage.setItem("omegamessenger_user", state.handle);
   }
 
@@ -1234,6 +1303,13 @@ const CUSTOM_MP3_BASE64_2 = "data:audio/mpeg;base64,SUQzAwAAAABvdlRZRVIAAAAFAAAA
         await idbPut("rooms", r);
       }
     }
+
+    // Уведомление о новом сообщении (не от себя)
+    if (msg.sender !== state.handle) {
+      const preview = msg.text || (msg.photo ? "📷 Фото" : "") || (msg.voice ? "🎤 Голосовое" : "");
+      showNotification(`#${msg.roomId} — ${msg.sender}`, preview.slice(0, 80));
+    }
+
     return true;
   }
 
@@ -1380,8 +1456,22 @@ const CUSTOM_MP3_BASE64_2 = "data:audio/mpeg;base64,SUQzAwAAAABvdlRZRVIAAAAFAAAA
       : "ГОСТЬ";
     document.getElementById("handleVerifyBadge").style.display = isVerifiedUser(state.handle) ? "inline-grid" : "none";
     const initials = (state.handle || "OM").replace(/[^a-zA-Z0-9]/g, "").slice(0, 2).toUpperCase() || "OM";
-    document.getElementById("avatarInitials").textContent = initials;
+    const avatarEl = document.getElementById("avatarInitials");
+    if (state.avatar) {
+      avatarEl.textContent = "";
+      avatarEl.style.backgroundImage = `url(${state.avatar})`;
+      avatarEl.style.backgroundSize = "cover";
+      avatarEl.style.backgroundPosition = "center";
+    } else {
+      avatarEl.textContent = initials;
+      avatarEl.style.backgroundImage = "";
+    }
     document.getElementById("btnLogout").style.display = isLoggedIn ? "inline-flex" : "none";
+  }
+
+  function getUserAvatar(sender) {
+    const rec = state.users[sender];
+    return rec?.avatar || "";
   }
 
   function renderTransportStatus() {
@@ -1431,16 +1521,28 @@ const CUSTOM_MP3_BASE64_2 = "data:audio/mpeg;base64,SUQzAwAAAABvdlRZRVIAAAAFAAAA
     const wrap = document.getElementById("messagesWrap");
     wrap.innerHTML = list.length ? list.map((m) => {
       const mine = m.sender === state.handle && state.handle !== "guest";
+      const senderAvatar = m.sender === state.handle ? state.avatar : getUserAvatar(m.sender);
+      const senderInitials = (m.sender || "?").replace(/[^a-zA-Z0-9]/g, "").slice(0, 2).toUpperCase() || "?";
+      let attachmentHtml = "";
+      if (m.photo) {
+        attachmentHtml = `<div class="msg-attachment"><img src="${m.photo}" alt="фото" onclick="window.open(this.src)" /></div>`;
+      } else if (m.voice) {
+        attachmentHtml = `<div class="msg-voice"><span>🎤</span><audio controls src="${m.voice}"></audio></div>`;
+      }
       return `
         <article class="msg-card ${mine ? "mine" : ""}">
           <div class="msg-head">
             <span class="msg-author">
+              ${senderAvatar
+                ? `<span class="msg-avatar" style="background-image:url(${senderAvatar})"></span>`
+                : `<span class="msg-avatar">${senderInitials}</span>`}
               ${esc(m.sender)}
               ${isVerifiedUser(m.sender) ? `<span class="verify-badge"><svg width="9" height="9"><use href="#ico-check"/></svg></span>` : ""}
             </span>
             <span>${new Date(m.ts).toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" })}</span>
           </div>
-          <p class="msg-body">${esc(m.text)}</p>
+          ${m.text ? `<p class="msg-body">${esc(m.text)}</p>` : ""}
+          ${attachmentHtml}
           <div class="msg-foot">
             <div class="react-row">
               ${REACTIONS.map((em) => {
@@ -1587,6 +1689,123 @@ const CUSTOM_MP3_BASE64_2 = "data:audio/mpeg;base64,SUQzAwAAAABvdlRZRVIAAAAFAAAA
       renderMessages();
     });
 
+    // Фото
+    document.getElementById("btnPhoto").onclick = () => {
+      document.getElementById("photoFileInput").click();
+    };
+    document.getElementById("photoFileInput").onchange = async (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      if (file.size > 2 * 1024 * 1024) { showToast("Фото слишком большое (макс 2МБ)"); return; }
+      const reader = new FileReader();
+      reader.onload = async () => {
+        const msg = {
+          id: `m_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+          roomId: state.activeRoomId,
+          sender: state.handle || "guest",
+          text: "",
+          photo: reader.result,
+          ts: Date.now(),
+          status: state.mode === "local" ? "DELIVERED" : "QUEUED",
+          reactions: {}
+        };
+        state.seenIds.add(msg.id);
+        state.messages.push(msg);
+        await idbPut("messages", msg);
+        bc?.postMessage({ type: "msg", payload: msg });
+        await pushMessageToCloud(msg);
+        renderMessages();
+        showToast("Фото отправлено");
+      };
+      reader.readAsDataURL(file);
+      e.target.value = "";
+    };
+
+    // Голосовые
+    const btnVoice = document.getElementById("btnVoice");
+    btnVoice.onclick = async () => {
+      if (isRecording) {
+        // Остановить запись
+        mediaRecorder?.stop();
+        isRecording = false;
+        btnVoice.classList.remove("recording");
+        btnVoice.textContent = "🎤";
+        return;
+      }
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        mediaRecorder = new MediaRecorder(stream);
+        audioChunks = [];
+        mediaRecorder.ondataavailable = (e) => audioChunks.push(e.data);
+        mediaRecorder.onstop = async () => {
+          stream.getTracks().forEach(t => t.stop());
+          const blob = new Blob(audioChunks, { type: "audio/webm" });
+          if (blob.size > 5 * 1024 * 1024) { showToast("Запись слишком длинная"); return; }
+          const reader = new FileReader();
+          reader.onload = async () => {
+            const msg = {
+              id: `m_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+              roomId: state.activeRoomId,
+              sender: state.handle || "guest",
+              text: "",
+              voice: reader.result,
+              ts: Date.now(),
+              status: state.mode === "local" ? "DELIVERED" : "QUEUED",
+              reactions: {}
+            };
+            state.seenIds.add(msg.id);
+            state.messages.push(msg);
+            await idbPut("messages", msg);
+            bc?.postMessage({ type: "msg", payload: msg });
+            await pushMessageToCloud(msg);
+            renderMessages();
+            showToast("Голосовое отправлено");
+          };
+          reader.readAsDataURL(blob);
+        };
+        mediaRecorder.start();
+        isRecording = true;
+        btnVoice.classList.add("recording");
+        btnVoice.textContent = "⏹";
+        showToast("Запись... Нажмите ещё раз для остановки");
+      } catch (err) {
+        showToast("Нет доступа к микрофону");
+      }
+    };
+
+    // Аватарка
+    document.getElementById("avatarUploadBtn").onclick = () => {
+      document.getElementById("avatarFileInput").click();
+    };
+    document.getElementById("avatarFileInput").onchange = async (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      if (file.size > 1024 * 1024) { showToast("Аватарка слишком большая (макс 1МБ)"); return; }
+      const reader = new FileReader();
+      reader.onload = async () => {
+        // Сжимаем до 128x128
+        const img = new Image();
+        img.onload = async () => {
+          const canvas = document.createElement("canvas");
+          canvas.width = 128; canvas.height = 128;
+          const ctx = canvas.getContext("2d");
+          ctx.drawImage(img, 0, 0, 128, 128);
+          state.avatar = canvas.toDataURL("image/jpeg", 0.7);
+          await idbPut("meta", { key: "avatar", value: state.avatar });
+          if (state.users[state.handle]) {
+            state.users[state.handle].avatar = state.avatar;
+            await idbPut("meta", { key: "users", value: state.users });
+          }
+          renderProfile();
+          renderMessages();
+          showToast("Аватарка обновлена");
+        };
+        img.src = reader.result;
+      };
+      reader.readAsDataURL(file);
+      e.target.value = "";
+    };
+
     const msgInp = document.getElementById("msgInput");
     const autoGrow = () => {
       msgInp.style.height = "auto";
@@ -1724,6 +1943,8 @@ const CUSTOM_MP3_BASE64_2 = "data:audio/mpeg;base64,SUQzAwAAAABvdlRZRVIAAAAFAAAA
       const metaMap = Object.fromEntries(metaRows.map((row) => [row.key, row.value]));
       if (metaMap.users && typeof metaMap.users === "object") state.users = metaMap.users;
       if (metaMap.sessionToken) state.sessionToken = metaMap.sessionToken;
+      if (metaMap.avatar) state.avatar = metaMap.avatar;
+      if (metaMap.notificationsEnabled) state.notificationsEnabled = metaMap.notificationsEnabled;
       const savedSessionUser = sessionStorage.getItem("omegamessenger_user");
       if (savedSessionUser && state.sessionToken) state.handle = savedSessionUser;
       else if (metaMap.handle && state.sessionToken) state.handle = metaMap.handle;
@@ -1737,6 +1958,17 @@ const CUSTOM_MP3_BASE64_2 = "data:audio/mpeg;base64,SUQzAwAAAABvdlRZRVIAAAAFAAAA
       state.rooms = await idbGetAll("rooms");
       state.messages = (await idbGetAll("messages")).sort((a, b) => a.ts - b.ts);
       state.seenIds = new Set(state.messages.map((m) => m.id));
+
+      // Запрос на уведомления после первого взаимодействия
+      if ("Notification" in window && Notification.permission === "default") {
+        const askNotif = () => {
+          requestNotificationPermission();
+          window.removeEventListener("click", askNotif);
+          window.removeEventListener("touchstart", askNotif);
+        };
+        window.addEventListener("click", askNotif, { once: true });
+        window.addEventListener("touchstart", askNotif, { once: true });
+      }
 
       wireEvents();
       initMetallicCursor();
