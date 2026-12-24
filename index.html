@@ -1558,6 +1558,11 @@ const CUSTOM_MP3_BASE64_2 = "data:audio/mpeg;base64,SUQzAwAAAABvdlRZRVIAAAAFAAAA
 
     initSplashScene();
     rafId = requestAnimationFrame(renderSplashFrame);
+
+    // Автоскрытие через 10 секунд
+    setTimeout(() => {
+      if (!isVisualDismissed) hideVisualSplash();
+    }, 10000);
   }
 
   function closeWin31Splash() {
