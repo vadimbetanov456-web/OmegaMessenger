@@ -5,6 +5,10 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
 <title>OmegaMessenger</title>
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='bg' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%234b5568'/%3E%3Cstop offset='0.5' stop-color='%231d222b'/%3E%3Cstop offset='1' stop-color='%230b0d11'/%3E%3C/linearGradient%3E%3ClinearGradient id='ring' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop offset='0' stop-color='%23ffffff'/%3E%3Cstop offset='0.45' stop-color='%237d89a0'/%3E%3Cstop offset='1' stop-color='%23232936'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' fill='url(%23bg)' stroke='%23060709' stroke-width='4'/%3E%3Ccircle cx='9' cy='9' r='2.5' fill='%23c8d2e3'/%3E%3Ccircle cx='55' cy='9' r='2.5' fill='%23c8d2e3'/%3E%3Ccircle cx='9' cy='55' r='2.5' fill='%23c8d2e3'/%3E%3Ccircle cx='55' cy='55' r='2.5' fill='%23c8d2e3'/%3E%3Crect x='14' y='14' width='36' height='36' fill='none' stroke='url(%23ring)' stroke-width='7'/%3E%3Crect x='25' y='25' width='14' height='14' fill='%232c59e8'/%3E%3C/svg%3E" />
+<link rel="preconnect" href="https://fonts.googleapis.com" crossorigin="anonymous">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="anonymous">
+<link href="https://fonts.googleapis.com/css2?family=Silkscreen:wght@400;700&display=swap" rel="stylesheet" onerror="this.disabled=true">
+<script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
 <style>
   :root {
     --bg-0: #090b0e;
@@ -375,71 +379,63 @@
   }
   .toast.show { display: block; }
 
-  /* Windows 3.1 Splash Plaque */
-  #win31-splash {
+  /* ===== 3D Ocean & Galaxy Splash (по мотивам splash.html) ===== */
+  #splash-screen {
     position: fixed; inset: 0; z-index: 99990;
-    display: flex; align-items: center; justify-content: center;
-    background: #000000;
-    transition: opacity 0.28s ease, visibility 0.28s ease;
+    background-color: #000000;
+    opacity: 1;
+    transition: opacity 0.55s ease;
+    cursor: pointer;
   }
-  #win31-splash.is-done { opacity: 0; visibility: hidden; pointer-events: none; }
-  .win31-plaque {
-    width: min(390px, calc(100vw - 32px));
-    min-height: 450px;
-    background: #4897b8;
-    color: #090c10;
-    border-top: 3px solid #96d1e8;
-    border-left: 3px solid #96d1e8;
-    border-right: 3px solid #1e546b;
-    border-bottom: 3px solid #1e546b;
-    box-shadow: inset 0 0 0 2px #2c6d89, 0 0 0 2px #000000;
-    padding: 28px 24px 20px;
-    display: flex; flex-direction: column; align-items: center; justify-content: space-between; gap: 16px;
-    text-align: center;
+  #splash-screen.is-started { cursor: default; }
+  #splash-screen.is-fading-out { opacity: 0; pointer-events: none; }
+  #splash-screen.is-done { display: none; }
+  #three-container {
+    position: absolute; inset: 0; width: 100%; height: 100%; z-index: 1;
   }
-  .win31-logo-stage {
-    width: 140px; height: 140px;
-    display: grid; place-items: center;
-    background: #3a85a6;
-    border-top: 2px solid #1e546b;
-    border-left: 2px solid #1e546b;
-    border-right: 2px solid #96d1e8;
-    border-bottom: 2px solid #96d1e8;
+  #text-canvas {
+    position: absolute; inset: 0; width: 100%; height: 100%;
+    display: block; pointer-events: none; z-index: 2;
   }
-  .win31-logo-stage svg {
-    width: 108px; height: 108px;
-    display: block;
+  .start-warning {
+    position: fixed; left: 50%; top: 22%; transform: translate(-50%, -50%);
+    padding: 0.75rem 1.25rem;
+    border: 2px solid rgba(126, 249, 255, 0.55);
+    background: rgba(5, 18, 32, 0.9);
+    color: #7ef9ff;
+    font-size: clamp(0.7rem, 1.5vw, 0.95rem);
+    line-height: 1.4; letter-spacing: 0.08em; text-align: center;
+    pointer-events: none; z-index: 20;
+    animation: pulseWarning 1.5s ease-in-out infinite;
   }
-  .win31-title {
-    font-family: "Times New Roman", "Georgia", serif;
-    font-size: 31px; font-weight: 700; letter-spacing: 0.02em;
-    color: #0b0e12; line-height: 1.05;
+  .start-warning.is-hidden { display: none; }
+  .replay-btn {
+    position: fixed; top: 16px; right: 16px; z-index: 30;
+    padding: 0.45rem 0.85rem;
+    background: rgba(5, 18, 32, 0.6);
+    border: 1px solid rgba(126, 249, 255, 0.35);
+    color: rgba(126, 249, 255, 0.85);
+    font-family: var(--font-mono);
+    font-size: 0.72rem; letter-spacing: 0.06em; cursor: pointer;
+    opacity: 0; pointer-events: none; border-radius: 6px;
+    backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
+    transition: opacity 0.25s ease, border-color 0.25s ease, color 0.25s ease, background 0.25s ease, transform 0.1s ease;
   }
-  .win31-version {
-    font-family: "Times New Roman", "Georgia", serif;
-    font-size: 23px; color: #0b0e12; margin-top: 4px;
+  .replay-btn.is-visible { opacity: 0.55; pointer-events: auto; }
+  .replay-btn.is-visible:hover {
+    opacity: 1; color: #ffffff;
+    border-color: rgba(126, 249, 255, 0.9);
+    background: rgba(10, 42, 68, 0.88);
   }
-  .win31-meta {
-    font-family: var(--font-mono); font-size: 12px; color: #0b0e12;
-    line-height: 1.45; margin-top: 8px;
+  .replay-btn:active { transform: translateY(1px); }
+  .skip-hint {
+    position: fixed; bottom: 14px; right: 16px; z-index: 25;
+    font-size: 0.6rem; color: rgba(138, 216, 240, 0.38);
+    pointer-events: none; letter-spacing: 0.05em;
   }
-  .win31-c-badge {
-    display: inline-block; padding: 1px 6px; margin-right: 6px;
-    background: #000080; color: #ffffff; font-family: var(--font-mono);
-    font-size: 11px; font-weight: 700;
-  }
-  .win31-foot {
-    width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 10px;
-    border-top: 2px solid #2b6b87; padding-top: 10px;
-  }
-  .win31-status {
-    font-family: var(--font-mono); font-size: 11px; color: #091d27; text-align: left;
-  }
-  .win31-skip {
-    background: #4897b8; color: #090c10;
-    border-top: 2px solid #a8dcf0; border-left: 2px solid #a8dcf0;
-    border-right: 2px solid #1b4d63; border-bottom: 2px solid #1b4d63;
-    padding: 4px 14px; font-family: var(--font-mono); font-size: 11px; font-weight: 700;
+  @keyframes pulseWarning {
+    0%, 100% { opacity: 1; border-color: rgba(126, 249, 255, 0.8); }
+    50% { opacity: 0.45; border-color: rgba(0, 180, 219, 0.35); }
   }
 
   /* ===== МЕТАЛЛИЧЕСКОЕ ОТРАЖЕНИЕ (постоянное, как тень) ===== */
@@ -500,45 +496,17 @@
 </style>
 </head>
 <body>
-  <div id="win31-splash" role="dialog" aria-label="Заставка OmegaMessenger">
-    <div class="win31-plaque">
-      <div class="win31-logo-stage">
-        <svg viewBox="0 0 64 64" aria-hidden="true">
-          <defs>
-            <linearGradient id="omSplashBg" x1="0" y1="0" x2="1" y2="1">
-              <stop offset="0" stop-color="#4b5568" />
-              <stop offset="0.5" stop-color="#1d222b" />
-              <stop offset="1" stop-color="#0b0d11" />
-            </linearGradient>
-            <linearGradient id="omSplashRing" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0" stop-color="#ffffff" />
-              <stop offset="0.45" stop-color="#7d89a0" />
-              <stop offset="1" stop-color="#232936" />
-            </linearGradient>
-          </defs>
-          <rect width="64" height="64" fill="url(#omSplashBg)" stroke="#060709" stroke-width="4" />
-          <circle cx="9" cy="9" r="2.5" fill="#c8d2e3" />
-          <circle cx="55" cy="9" r="2.5" fill="#c8d2e3" />
-          <circle cx="9" cy="55" r="2.5" fill="#c8d2e3" />
-          <circle cx="55" cy="55" r="2.5" fill="#c8d2e3" />
-          <rect x="14" y="14" width="36" height="36" fill="none" stroke="url(#omSplashRing)" stroke-width="7" />
-          <rect x="25" y="25" width="14" height="14" fill="#3566ff" />
-        </svg>
-      </div>
-      <div>
-        <div class="win31-title">OMEGA<br />MESSENGER</div>
-        <div class="win31-version">Версия 3.1</div>
-        <div class="win31-meta">
-          <span class="win31-c-badge">C / STD</span>Разработчик: <strong>omagatpocobrom</strong><br />
-          Все права защищены. Железный узел.
-        </div>
-      </div>
-      <div class="win31-foot">
-        <span class="win31-status" id="win31Status">Инициализация шины...</span>
-        <button class="win31-skip" id="btnSkipSplash" type="button">ОК</button>
-      </div>
+  <div id="splash-screen" role="dialog" aria-label="Заставка разработчика">
+    <div id="three-container"></div>
+    <canvas id="text-canvas"></canvas>
+    <div id="start-warning" class="start-warning">
+      КЛИКНИТЕ В ЛЮБОМ МЕСТЕ, ЧТОБЫ ЗАПУСТИТЬ
     </div>
   </div>
+  <button id="replay-btn" class="replay-btn" type="button" title="Перезапустить заставку" style="display:none">
+    ↻ Повторить
+  </button>
+  <div id="skip-hint" class="skip-hint">ESC / ENTER / SPACE — пропустить</div>
 
   <svg width="0" height="0" style="position:absolute" aria-hidden="true">
     <symbol id="ico-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3">
@@ -999,47 +967,601 @@ const CUSTOM_MP3_BASE64_2 = "data:audio/mpeg;base64,SUQzAwAAAABvdlRZRVIAAAAFAAAA
     } catch (_) {}
   }
 
-  let splashTimer = null;
-  let splashClosed = false;
+  // ===== 3D Ocean & Galaxy Splash (адаптировано из splash.html) =====
+  const DEV_NAME = 'omagatpocobrom';
+  const SECRET_CODE = 'XVipQ0.132134FDSF9S';
 
-  function closeWin31Splash() {
-    if (splashClosed) return;
-    splashClosed = true;
-    if (splashTimer) { clearTimeout(splashTimer); splashTimer = null; }
-    window.removeEventListener("keydown", onSplashKey);
-    const splash = document.getElementById("win31-splash");
-    if (splash) {
-      splash.classList.add("is-done");
-      setTimeout(() => splash.remove(), 320);
+  const rootEl = document.getElementById('splash-screen');
+  const warningEl = document.getElementById('start-warning');
+  const replayBtn = document.getElementById('replay-btn');
+  const skipHint = document.getElementById('skip-hint');
+  const threeContainer = document.getElementById('three-container');
+  const textCanvas = document.getElementById('text-canvas');
+  const ctx = textCanvas.getContext('2d');
+
+  let audioContext = null;
+  let activeSynthNodes = [];
+  let hasSoundStarted = false;
+  let isVisualDismissed = false;
+  let rafId = null;
+  let animStartTime = 0;
+  let splashInitialized = false;
+
+  // Three.js сцена
+  let scene, camera, renderer, ballMesh, lineMat, shadowPlane;
+  let ballRadiusWorld = 1.05;
+  let platformYWorld = -2.2;
+  let frustumHeight = 10;
+  let aspect = window.innerWidth / Math.max(1, window.innerHeight);
+
+  // Частицы для букв
+  const PARTICLES_PER_LETTER = 18;
+  const letterParticles = Array.from(DEV_NAME).map((_, idx) => {
+    const arr = [];
+    for (let p = 0; p < PARTICLES_PER_LETTER; p++) {
+      const seed = (idx * 73 + p * 31) % 360;
+      const rad = (seed * Math.PI) / 180;
+      const dist = 36 + ((idx * 19 + p * 29) % 110);
+      arr.push({
+        offsetX: Math.cos(rad) * dist,
+        offsetY: Math.sin(rad) * dist - 24,
+        size: 1.8 + (p % 3) * 1.35,
+        phase: (p * 0.65 + idx * 0.4) % (Math.PI * 2),
+        isBrightCore: p % 4 === 0
+      });
+    }
+    return arr;
+  });
+
+  function createFrutigerAeroGlobeTexture() {
+    const texCanvas = document.createElement('canvas');
+    texCanvas.width = 1024;
+    texCanvas.height = 512;
+    const tCtx = texCanvas.getContext('2d');
+
+    const oceanGrad = tCtx.createLinearGradient(0, 0, 0, 512);
+    oceanGrad.addColorStop(0, '#179bd7');
+    oceanGrad.addColorStop(0.45, '#19c2e6');
+    oceanGrad.addColorStop(1, '#0b5fa5');
+    tCtx.fillStyle = oceanGrad;
+    tCtx.fillRect(0, 0, 1024, 512);
+
+    const greenRegions = [
+      { x: 185, y: 180, rx: 115, ry: 68, rot: -0.22, c1: '#78e848', c2: '#1fa85b' },
+      { x: 430, y: 245, rx: 135, ry: 78, rot: 0.18, c1: '#95f244', c2: '#169c59' },
+      { x: 710, y: 175, rx: 125, ry: 64, rot: -0.14, c1: '#86ef46', c2: '#1ca35c' },
+      { x: 865, y: 315, rx: 102, ry: 56, rot: 0.32, c1: '#72e34d', c2: '#188f5a' },
+      { x: 300, y: 345, rx: 92, ry: 50, rot: 0.12, c1: '#8df045', c2: '#1c9e58' },
+      { x: 565, y: 145, rx: 85, ry: 42, rot: -0.08, c1: '#9bf549', c2: '#22ad5d' }
+    ];
+
+    for (const reg of greenRegions) {
+      tCtx.save();
+      tCtx.translate(reg.x, reg.y);
+      tCtx.rotate(reg.rot);
+      tCtx.fillStyle = 'rgba(155, 252, 220, 0.32)';
+      tCtx.beginPath();
+      tCtx.ellipse(0, 0, reg.rx * 1.14, reg.ry * 1.16, 0, 0, Math.PI * 2);
+      tCtx.fill();
+      const gGrad = tCtx.createRadialGradient(-reg.rx * 0.25, -reg.ry * 0.25, reg.rx * 0.08, 0, 0, Math.max(reg.rx, reg.ry));
+      gGrad.addColorStop(0, reg.c1);
+      gGrad.addColorStop(0.65, reg.c2);
+      gGrad.addColorStop(1, '#0e6d47');
+      tCtx.fillStyle = gGrad;
+      tCtx.beginPath();
+      tCtx.ellipse(0, 0, reg.rx, reg.ry, 0, 0, Math.PI * 2);
+      tCtx.fill();
+      tCtx.fillStyle = 'rgba(235, 255, 160, 0.28)';
+      tCtx.beginPath();
+      tCtx.ellipse(-reg.rx * 0.14, -reg.ry * 0.24, reg.rx * 0.65, reg.ry * 0.35, 0, 0, Math.PI * 2);
+      tCtx.fill();
+      tCtx.restore();
+    }
+
+    const parallels = 9;
+    for (let p = 1; p < parallels; p++) {
+      const y = (p / parallels) * 512;
+      const isEquator = p === Math.floor(parallels / 2);
+      tCtx.strokeStyle = isEquator ? 'rgba(235, 255, 255, 0.78)' : 'rgba(205, 248, 255, 0.38)';
+      tCtx.lineWidth = isEquator ? 3.5 : 2;
+      tCtx.beginPath();
+      tCtx.moveTo(0, y);
+      tCtx.lineTo(1024, y);
+      tCtx.stroke();
+    }
+
+    const meridians = 16;
+    for (let m = 0; m < meridians; m++) {
+      const x = (m / meridians) * 1024;
+      const isPrime = m % 4 === 0;
+      tCtx.strokeStyle = isPrime ? 'rgba(240, 255, 255, 0.8)' : 'rgba(205, 248, 255, 0.4)';
+      tCtx.lineWidth = isPrime ? 3.5 : 2;
+      tCtx.beginPath();
+      tCtx.moveTo(x, 0);
+      tCtx.lineTo(x, 512);
+      tCtx.stroke();
+    }
+
+    for (let p = 1; p < parallels; p++) {
+      const y = (p / parallels) * 512;
+      for (let m = 0; m < meridians; m++) {
+        const x = (m / meridians) * 1024;
+        tCtx.fillStyle = 'rgba(245, 255, 220, 0.72)';
+        tCtx.beginPath();
+        tCtx.arc(x, y, 2.8, 0, Math.PI * 2);
+        tCtx.fill();
+      }
+    }
+
+    const aeroGloss = tCtx.createLinearGradient(0, 0, 0, 220);
+    aeroGloss.addColorStop(0, 'rgba(255, 255, 255, 0.52)');
+    aeroGloss.addColorStop(0.6, 'rgba(225, 252, 255, 0.16)');
+    aeroGloss.addColorStop(1, 'rgba(255, 255, 255, 0)');
+    tCtx.fillStyle = aeroGloss;
+    tCtx.fillRect(0, 0, 1024, 220);
+
+    const texture = new THREE.CanvasTexture(texCanvas);
+    texture.wrapS = THREE.RepeatWrapping;
+    texture.wrapT = THREE.ClampToEdgeWrapping;
+    texture.anisotropy = 8;
+    return texture;
+  }
+
+  function initSplashScene() {
+    if (splashInitialized || typeof THREE === 'undefined') return;
+    splashInitialized = true;
+
+    scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x000000);
+
+    aspect = window.innerWidth / Math.max(1, window.innerHeight);
+    camera = new THREE.OrthographicCamera(
+      (-frustumHeight * aspect) / 2, (frustumHeight * aspect) / 2,
+      frustumHeight / 2, -frustumHeight / 2, 0.1, 100
+    );
+    camera.position.set(0, 0.6, 12);
+    camera.lookAt(0, 0, 0);
+
+    renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    threeContainer.appendChild(renderer.domElement);
+
+    const ambientLight = new THREE.AmbientLight(0xd8f8ff, 0.62);
+    scene.add(ambientLight);
+
+    const keyLight = new THREE.DirectionalLight(0xffffff, 2.25);
+    keyLight.position.set(-5, 9, 8);
+    keyLight.castShadow = true;
+    keyLight.shadow.mapSize.width = 1024;
+    keyLight.shadow.mapSize.height = 1024;
+    scene.add(keyLight);
+
+    const rimLight = new THREE.DirectionalLight(0x56f2a6, 1.15);
+    rimLight.position.set(6, 2, -4);
+    scene.add(rimLight);
+
+    const ballGeometry = new THREE.SphereGeometry(ballRadiusWorld, 56, 42);
+    const ballMaterial = new THREE.MeshStandardMaterial({
+      map: createFrutigerAeroGlobeTexture(),
+      roughness: 0.16, metalness: 0.08,
+      emissive: new THREE.Color(0x093b4d), emissiveIntensity: 0.35
+    });
+    ballMesh = new THREE.Mesh(ballGeometry, ballMaterial);
+    ballMesh.castShadow = true;
+    ballMesh.rotation.x = 0.24;
+    scene.add(ballMesh);
+
+    const shadowPlaneGeo = new THREE.PlaneGeometry(40, 8);
+    const shadowPlaneMat = new THREE.ShadowMaterial({ opacity: 0.45 });
+    shadowPlane = new THREE.Mesh(shadowPlaneGeo, shadowPlaneMat);
+    shadowPlane.rotation.x = -Math.PI / 2;
+    shadowPlane.position.y = platformYWorld;
+    shadowPlane.receiveShadow = true;
+    scene.add(shadowPlane);
+
+    const lineGeo = new THREE.BoxGeometry(60, 0.045, 0.1);
+    lineMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 1 });
+    const platformLineMesh = new THREE.Mesh(lineGeo, lineMat);
+    platformLineMesh.position.set(0, platformYWorld, 0);
+    scene.add(platformLineMesh);
+
+    resizeSplash();
+    window.addEventListener('resize', resizeSplash);
+  }
+
+  function resizeSplash() {
+    if (!renderer || !camera) return;
+    const w = window.innerWidth;
+    const h = window.innerHeight;
+    aspect = w / Math.max(1, h);
+    camera.left = (-frustumHeight * aspect) / 2;
+    camera.right = (frustumHeight * aspect) / 2;
+    camera.top = frustumHeight / 2;
+    camera.bottom = -frustumHeight / 2;
+    camera.updateProjectionMatrix();
+    renderer.setSize(w, h);
+    textCanvas.width = w;
+    textCanvas.height = h;
+    ctx.imageSmoothingEnabled = false;
+  }
+
+  function worldToScreen(wx, wy, wz = 0) {
+    const vec = new THREE.Vector3(wx, wy, wz);
+    vec.project(camera);
+    return {
+      x: (vec.x * 0.5 + 0.5) * textCanvas.width,
+      y: (-vec.y * 0.5 + 0.5) * textCanvas.height
+    };
+  }
+
+  function screenToWorldX(sx) {
+    const ndcX = (sx / Math.max(1, textCanvas.width)) * 2 - 1;
+    return ndcX * ((frustumHeight * aspect) / 2);
+  }
+
+  function screenToWorldY(sy) {
+    const ndcY = -((sy / Math.max(1, textCanvas.height)) * 2 - 1);
+    return ndcY * (frustumHeight / 2);
+  }
+
+  function hideWarning() {
+    if (warningEl) warningEl.classList.add('is-hidden');
+    if (rootEl) rootEl.classList.add('is-started');
+    if (replayBtn) { replayBtn.style.display = 'block'; replayBtn.classList.add('is-visible'); }
+  }
+
+  function stopSplashAudio() {
+    if (splashAudioEl) {
+      try { splashAudioEl.pause(); splashAudioEl.currentTime = 0; } catch (e) {}
+    }
+    if (activeSynthNodes.length > 0) {
+      for (const osc of activeSynthNodes) { try { osc.stop(); } catch (e) {} }
+      activeSynthNodes = [];
     }
   }
 
-  function onSplashKey(e) {
-    if (e.key === "Escape" || e.key === "Enter" || e.key === " ") {
-      e.preventDefault();
-      if (!playCustomSplashMp3(false)) playWin31Chime();
-      closeWin31Splash();
+  function hideVisualSplash() {
+    if (isVisualDismissed) return;
+    isVisualDismissed = true;
+    stopSplashAudio();
+    hideWarning();
+    if (skipHint) skipHint.style.display = 'none';
+    if (replayBtn) replayBtn.classList.remove('is-visible');
+    if (rootEl) {
+      rootEl.classList.add('is-fading-out');
+      setTimeout(() => {
+        if (isVisualDismissed) {
+          rootEl.classList.add('is-done');
+          if (rafId) { cancelAnimationFrame(rafId); rafId = null; }
+        }
+      }, 580);
+    }
+  }
+
+  function playSplashSound() {
+    // Проигрываем основной звук заставки (CUSTOM_MP3_BASE64)
+    if (!playCustomSplashMp3(false)) {
+      // Fallback на синтезированный звук
+      playSplashSynthFallback();
+    }
+  }
+
+  async function createAndResumeAudioContext() {
+    try {
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      if (!AudioCtx) return null;
+      if (!audioContext) audioContext = new AudioCtx();
+      if (audioContext.state !== 'running') await audioContext.resume();
+      return audioContext.state === 'running' ? audioContext : null;
+    } catch (err) { return null; }
+  }
+
+  function playSplashSynthFallback() {
+    createAndResumeAudioContext().then((ac) => {
+      if (!ac || isVisualDismissed) return;
+      try {
+        const startTime = ac.currentTime + 0.02;
+        const attackEnd = startTime + 0.35;
+        const sustainStart = startTime + 0.95;
+        const endTime = startTime + 12.0;
+        const masterGain = ac.createGain();
+        masterGain.gain.setValueAtTime(0.0001, startTime);
+        masterGain.gain.linearRampToValueAtTime(0.35, attackEnd);
+        masterGain.gain.setValueAtTime(0.30, sustainStart);
+        masterGain.gain.exponentialRampToValueAtTime(0.0001, endTime);
+        const filter = ac.createBiquadFilter();
+        filter.type = 'lowpass';
+        filter.Q.setValueAtTime(0.8, startTime);
+        filter.frequency.setValueAtTime(340, startTime);
+        filter.frequency.exponentialRampToValueAtTime(2100, startTime + 1.0);
+        filter.frequency.exponentialRampToValueAtTime(520, endTime);
+        filter.connect(masterGain);
+        masterGain.connect(ac.destination);
+        const padVoices = [
+          { freq: 261.63, detune: -8, type: 'sine', level: 0.34 },
+          { freq: 261.63, detune: 8, type: 'triangle', level: 0.20 },
+          { freq: 392.00, detune: -7, type: 'sine', level: 0.28 },
+          { freq: 392.00, detune: 7, type: 'triangle', level: 0.15 },
+          { freq: 493.88, detune: -5, type: 'sine', level: 0.22 },
+          { freq: 587.33, detune: 6, type: 'sine', level: 0.19 },
+          { freq: 659.25, detune: -4, type: 'triangle', level: 0.15 },
+          { freq: 698.46, detune: 5, type: 'sine', level: 0.11 }
+        ];
+        activeSynthNodes = [];
+        for (const voice of padVoices) {
+          const osc = ac.createOscillator();
+          const voiceGain = ac.createGain();
+          osc.type = voice.type;
+          osc.frequency.setValueAtTime(voice.freq, startTime);
+          osc.detune.setValueAtTime(voice.detune, startTime);
+          voiceGain.gain.setValueAtTime(0.0001, startTime);
+          voiceGain.gain.linearRampToValueAtTime(voice.level, attackEnd);
+          voiceGain.gain.setValueAtTime(voice.level * 0.88, sustainStart);
+          voiceGain.gain.exponentialRampToValueAtTime(0.0001, endTime);
+          osc.connect(voiceGain);
+          voiceGain.connect(filter);
+          osc.start(startTime);
+          osc.stop(endTime + 0.04);
+          activeSynthNodes.push(osc);
+        }
+      } catch (e) {}
+    });
+  }
+
+  function startSplashNow() {
+    if (isVisualDismissed) return;
+    hasSoundStarted = true;
+    animStartTime = performance.now();
+    hideWarning();
+    playSplashSound();
+    if (!rafId) rafId = requestAnimationFrame(renderSplashFrame);
+  }
+
+  function restartSplash(e) {
+    if (e) e.stopPropagation();
+    stopSplashAudio();
+    isVisualDismissed = false;
+    hasSoundStarted = true;
+    animStartTime = performance.now();
+    if (rootEl) {
+      rootEl.classList.remove('is-fading-out', 'is-done');
+      rootEl.classList.add('is-started');
+    }
+    if (skipHint) skipHint.style.display = 'block';
+    hideWarning();
+    playSplashSound();
+    if (!rafId) rafId = requestAnimationFrame(renderSplashFrame);
+  }
+
+  function drawGalaxyParticlesForLetter(letterIdx, fontSize, x, y, angle, gatherAmount, now) {
+    if (gatherAmount <= 0.01) return;
+    const group = letterParticles[letterIdx];
+    if (!group) return;
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(angle);
+    const scatter = Math.pow(1 - gatherAmount, 1.55);
+    for (let i = 0; i < group.length; i++) {
+      const pt = group[i];
+      const swirlAngle = now * 0.004 + pt.phase + scatter * 2.4;
+      const rScale = scatter * (fontSize / 34);
+      const px = Math.cos(swirlAngle) * pt.offsetX * rScale + (pt.isBrightCore ? 0 : Math.sin(pt.phase) * 4 * scatter);
+      const py = -fontSize * 0.35 + Math.sin(swirlAngle) * pt.offsetY * rScale;
+      const alpha = Math.min(1, (0.35 + gatherAmount * 0.65) * (0.65 + 0.35 * Math.sin(now * 0.008 + pt.phase)));
+      ctx.globalAlpha = Math.max(0, alpha);
+      if (pt.isBrightCore) {
+        ctx.fillStyle = '#e8ffff';
+        ctx.shadowColor = '#00e5ff';
+        ctx.shadowBlur = 10;
+      } else {
+        ctx.fillStyle = i % 2 === 0 ? '#38e8ff' : '#7ef9ff';
+        ctx.shadowColor = '#0088cc';
+        ctx.shadowBlur = 6;
+      }
+      ctx.beginPath();
+      ctx.arc(px, py, pt.size * (0.7 + gatherAmount * 0.5), 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  function draw3DOceanGalaxyLetter(letterIdx, ch, cw, fontSize, x, y, angle, particleGather, now) {
+    drawGalaxyParticlesForLetter(letterIdx, fontSize, x, y, angle, particleGather, now);
+    const textAlpha = Math.min(1, Math.max(0, (particleGather - 0.15) / 0.85));
+    if (textAlpha <= 0.01) return;
+    ctx.save();
+    ctx.globalAlpha = textAlpha;
+    ctx.translate(x, y);
+    ctx.rotate(angle);
+    const depth = Math.max(5, Math.round(fontSize * 0.16));
+    const bevelX = depth * 0.55;
+    const bevelY = depth * 0.65;
+    const steps = 8;
+    for (let s = steps; s >= 1; s--) {
+      const k = s / steps;
+      const ox = bevelX * k;
+      const oy = bevelY * k;
+      ctx.fillStyle = k > 0.5 ? '#022242' : '#064678';
+      ctx.fillText(ch, -cw * 0.5 + ox, oy);
+    }
+    ctx.strokeStyle = '#01152b';
+    ctx.lineWidth = Math.max(2, Math.round(fontSize * 0.06));
+    ctx.lineJoin = 'round';
+    ctx.strokeText(ch, -cw * 0.5 + bevelX, bevelY);
+    const waveShift = Math.sin(now * 0.003 + letterIdx * 0.7) * 0.08;
+    const oceanGrad = ctx.createLinearGradient(0, -fontSize * 0.92, 0, fontSize * 0.14);
+    oceanGrad.addColorStop(0, '#005bb5');
+    oceanGrad.addColorStop(Math.max(0.15, Math.min(0.85, 0.48 + waveShift)), '#00b4db');
+    oceanGrad.addColorStop(1, '#7ef9ff');
+    ctx.save();
+    ctx.shadowColor = 'rgba(0, 212, 255, 0.45)';
+    ctx.shadowBlur = 10;
+    ctx.fillStyle = oceanGrad;
+    ctx.fillText(ch, -cw * 0.5, 0);
+    ctx.restore();
+    ctx.strokeStyle = '#c8ffff';
+    ctx.lineWidth = Math.max(1, Math.round(fontSize * 0.025));
+    ctx.strokeText(ch, -cw * 0.5, 0);
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(-cw * 0.65, -fontSize * 1.15, cw * 1.3, fontSize * 0.48);
+    ctx.clip();
+    ctx.fillStyle = 'rgba(210, 255, 255, 0.34)';
+    ctx.fillText(ch, -cw * 0.5, 0);
+    ctx.restore();
+    ctx.restore();
+  }
+
+  function drawBottomCode(w, h, elapsed) {
+    if (!hasSoundStarted || elapsed < 3000) return;
+    const codeAlpha = Math.min(1, (elapsed - 3000) / 350);
+    const codeFontSize = Math.max(12, Math.min(22, Math.floor(Math.min(w * 0.018, h * 0.032))));
+    ctx.save();
+    ctx.globalAlpha = Math.max(0, codeAlpha);
+    ctx.font = `bold ${codeFontSize}px "Silkscreen", "Courier New", monospace`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'bottom';
+    ctx.fillStyle = '#8ad8f0';
+    ctx.fillText(SECRET_CODE, w * 0.5, h - Math.max(18, Math.floor(h * 0.05)));
+    ctx.restore();
+  }
+
+  function easeOutCubic(x) { const t = Math.max(0, Math.min(1, x)); return 1 - Math.pow(1 - t, 3); }
+  function easeInOutCubic(x) { const t = Math.max(0, Math.min(1, x)); return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2; }
+
+  function renderSplashFrame(now) {
+    if (isVisualDismissed) return;
+    if (!animStartTime) animStartTime = now;
+    const elapsed = now - animStartTime;
+    const rollPhaseEnd = 2200;
+    const orbitGatherEnd = 3200;
+    const w = textCanvas.width;
+    const h = textCanvas.height;
+    ctx.clearRect(0, 0, w, h);
+    if (!renderer || !scene || !camera) return;
+
+    const platformScreen = worldToScreen(0, platformYWorld, 0);
+    const ballCenterYOnLine = worldToScreen(0, platformYWorld + ballRadiusWorld, 0).y;
+    const radiusPx = Math.abs(platformScreen.y - ballCenterYOnLine);
+    const fontSize = Math.max(20, Math.min(52, Math.floor(Math.min(w * 0.035, radiusPx * 0.74))));
+    ctx.font = `bold ${fontSize}px "Silkscreen", "Courier New", monospace`;
+    ctx.textBaseline = 'alphabetic';
+    ctx.textAlign = 'left';
+
+    const chars = Array.from(DEV_NAME);
+    const charWidths = chars.map((ch) => ctx.measureText(ch).width);
+    const totalTextWidth = charWidths.reduce((a, b) => a + b, 0);
+    const startX = Math.max(24, Math.floor((w - totalTextWidth) / 2));
+    const lineY = platformScreen.y;
+    const targetXList = [];
+    let accX = startX;
+    for (let i = 0; i < chars.length; i++) {
+      targetXList.push(accX + charWidths[i] * 0.5);
+      accX += charWidths[i];
+    }
+
+    const ballStartX = startX + totalTextWidth * 0.22;
+    const ballEndX = startX + totalTextWidth + radiusPx * 1.45;
+    const centerScreenX = w * 0.5;
+    const centerScreenY = h * 0.5;
+    const rollT = hasSoundStarted ? Math.min(1, elapsed / rollPhaseEnd) : 0;
+    const postT = hasSoundStarted ? Math.max(0, (elapsed - rollPhaseEnd) / Math.max(1, orbitGatherEnd - rollPhaseEnd)) : 0;
+    const gatherEase = easeInOutCubic(postT);
+    const lineFade = 1 - easeOutCubic(Math.min(1, postT * 1.45));
+    lineMat.opacity = Math.max(0, lineFade);
+    lineMat.visible = lineMat.opacity > 0.01;
+    shadowPlane.visible = lineMat.visible;
+    const rolledBallX = ballStartX + rollT * (ballEndX - ballStartX);
+    const ballX = rolledBallX + (centerScreenX - rolledBallX) * gatherEase;
+    const ballY = ballCenterYOnLine + (centerScreenY - ballCenterYOnLine) * gatherEase;
+    const ballWorldX = screenToWorldX(ballX);
+    const ballWorldY = screenToWorldY(ballY);
+    const ballStartWorldX = screenToWorldX(ballStartX);
+    const traveledWorld = ballWorldX - ballStartWorldX;
+    ballMesh.position.set(ballWorldX, ballWorldY, 0);
+    const idleSpin = hasSoundStarted ? 0 : -(now * 0.0012);
+    const centerTime = postT > 0 ? Math.max(0, elapsed - rollPhaseEnd) : 0;
+    const orbitSpin = -centerTime * 0.0022;
+    const multiDirZ = Math.sin(centerTime * 0.0024) * 3.8 + Math.sin(centerTime * 0.0055) * 1.1;
+    ballMesh.rotation.z = -(traveledWorld / ballRadiusWorld) + idleSpin + multiDirZ * gatherEase;
+    ballMesh.rotation.x = 0.24 + Math.sin(centerTime * 0.0019) * 0.55 * gatherEase;
+    ballMesh.rotation.y = Math.cos(centerTime * 0.0017) * 0.85 * gatherEase;
+    renderer.render(scene, camera);
+
+    const arcRadius = radiusPx + fontSize * 0.28;
+    const ringRadius = radiusPx + fontSize * 0.95;
+    for (let i = 0; i < chars.length; i++) {
+      const ch = chars[i];
+      const cw = charWidths[i];
+      const targetX = targetXList[i];
+      const letterOrder = i / Math.max(1, chars.length - 1);
+      const releaseT = 0.08 + letterOrder * 0.62;
+      const slideDuration = 0.24;
+      const arcAngle = -Math.PI * (0.86 - letterOrder * 0.42);
+      const arcX = rolledBallX + Math.cos(arcAngle) * arcRadius;
+      const arcY = ballCenterYOnLine + Math.sin(arcAngle) * arcRadius + fontSize * 0.12;
+      const arcTilt = Math.cos(arcAngle) * 0.65;
+      let linePlacedX, linePlacedY, linePlacedAngle;
+      if (!hasSoundStarted || rollT < releaseT) {
+        linePlacedX = arcX; linePlacedY = arcY; linePlacedAngle = arcTilt;
+      } else {
+        const p = easeOutCubic((rollT - releaseT) / slideDuration);
+        linePlacedX = arcX + (targetX - arcX) * p;
+        linePlacedY = arcY + (lineY - arcY) * p;
+        linePlacedAngle = arcTilt * (1 - p);
+      }
+      const baseCircleAngle = -Math.PI * 0.5 + letterOrder * Math.PI * 2;
+      const currentCircleAngle = baseCircleAngle + orbitSpin;
+      const circleX = centerScreenX + Math.cos(currentCircleAngle) * ringRadius;
+      const circleY = centerScreenY + Math.sin(currentCircleAngle) * ringRadius + fontSize * 0.16;
+      const circleTilt = currentCircleAngle + Math.PI * 0.5;
+      const curX = linePlacedX + (circleX - linePlacedX) * gatherEase;
+      const curY = linePlacedY + (circleY - linePlacedY) * gatherEase;
+      const curAngle = linePlacedAngle + (circleTilt - linePlacedAngle) * gatherEase;
+      let particleGather = 0.35;
+      if (hasSoundStarted) {
+        const startAssemble = Math.min(1, elapsed / (450 + letterOrder * 650));
+        const orbitPulse = postT > 0 ? Math.sin(Math.min(1, postT * 1.4) * Math.PI) : 0;
+        particleGather = Math.max(0.2, startAssemble - orbitPulse * 0.55);
+      }
+      draw3DOceanGalaxyLetter(i, ch, cw, fontSize, curX, curY, curAngle, particleGather, now);
+    }
+    drawBottomCode(w, h, elapsed);
+    rafId = requestAnimationFrame(renderSplashFrame);
+  }
+
+  function handleSplashGesture(e) {
+    if (isVisualDismissed) return;
+    if (e && e.target === replayBtn) return;
+    if (!hasSoundStarted) {
+      startSplashNow();
+    } else if (e && e.type === 'keydown' && (e.code === 'Escape' || e.code === 'Enter' || e.code === 'Space')) {
+      hideVisualSplash();
     }
   }
 
   function runWin31Splash() {
-    splashClosed = false;
-    const splash = document.getElementById("win31-splash");
-    const skipBtn = document.getElementById("btnSkipSplash");
-    const statusEl = document.getElementById("win31Status");
-    if (!splash) return;
-    if (statusEl) statusEl.textContent = "Готово";
-    skipBtn?.addEventListener("click", () => { if (!playCustomSplashMp3(false)) playWin31Chime(); closeWin31Splash(); }, { once: true });
-    splash.addEventListener("click", (e) => { if (!playCustomSplashMp3(false)) playWin31Chime(); if (e.target === splash) closeWin31Splash(); }, { once: true });
-    window.addEventListener("keydown", onSplashKey);
-    const usedCustomMp3 = playCustomSplashMp3(false);
-    if (!usedCustomMp3) {
-      playWin31Chime();
-      const unlockAudio = () => playWin31Chime();
-      window.addEventListener("pointerdown", unlockAudio, { once: true, passive: true });
-      window.addEventListener("touchstart", unlockAudio, { once: true, passive: true });
+    isVisualDismissed = false;
+    hasSoundStarted = false;
+    if (rootEl) rootEl.classList.remove('is-fading-out', 'is-done');
+    if (skipHint) skipHint.style.display = 'block';
+    if (replayBtn) { replayBtn.style.display = 'none'; replayBtn.classList.remove('is-visible'); }
+
+    const gestureEvents = ['pointerdown', 'click', 'keydown', 'touchstart'];
+    for (const ev of gestureEvents) {
+      window.addEventListener(ev, handleSplashGesture, true);
     }
-    splashTimer = setTimeout(closeWin31Splash, 2000);
+    replayBtn?.addEventListener('click', restartSplash);
+
+    initSplashScene();
+    rafId = requestAnimationFrame(renderSplashFrame);
+  }
+
+  function closeWin31Splash() {
+    hideVisualSplash();
   }
 
   function logSys(msg, level = "INFO") {
@@ -1511,6 +2033,44 @@ const CUSTOM_MP3_BASE64_2 = "data:audio/mpeg;base64,SUQzAwAAAABvdlRZRVIAAAAFAAAA
     });
   }
 
+  async function deleteMessage(msgId) {
+    const idx = state.messages.findIndex((m) => m.id === msgId);
+    if (idx === -1) return;
+
+    const msg = state.messages[idx];
+    // Удаляем только свои сообщения
+    if (msg.sender !== state.handle || state.handle === "guest") {
+      showToast("Можно удалять только свои сообщения");
+      return;
+    }
+
+    if (!confirm("Удалить это сообщение?")) return;
+
+    // Удаляем из локального хранилища
+    state.messages.splice(idx, 1);
+    state.seenIds.delete(msgId);
+
+    const tx = state.db.transaction("messages", "readwrite");
+    tx.objectStore("messages").delete(msgId);
+
+    // Отправляем в облако (помечаем как удалённое)
+    if (state.mode !== "local" && state.onlineStatus && !state.offlineSim) {
+      try {
+        if (state.mode === "firebase" && state.cloud.fbUrl) {
+          const q = state.cloud.fbSecret ? `?${state.cloud.fbSecret.replace(/^\?/, "")}` : "";
+          const url = `${state.cloud.fbUrl.replace(/\/$/, "")}/rooms/${encodeURIComponent(msg.roomId)}/messages/${encodeURIComponent(msgId)}.json${q}`;
+          await fetch(url, { method: "DELETE" });
+        }
+        // Для Supabase можно добавить DELETE запрос, если нужна синхронизация
+      } catch (_) {}
+    }
+
+    bc?.postMessage({ type: "msg_deleted", payload: { id: msgId } });
+    renderMessages();
+    showToast("Сообщение удалено");
+    logSys(`Deleted message ${msgId}`);
+  }
+
   function renderMessages() {
     const q = state.searchQuery.trim().toLowerCase();
     const list = state.messages.filter((m) =>
@@ -1539,7 +2099,10 @@ const CUSTOM_MP3_BASE64_2 = "data:audio/mpeg;base64,SUQzAwAAAABvdlRZRVIAAAAFAAAA
               ${esc(m.sender)}
               ${isVerifiedUser(m.sender) ? `<span class="verify-badge"><svg width="9" height="9"><use href="#ico-check"/></svg></span>` : ""}
             </span>
-            <span>${new Date(m.ts).toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" })}</span>
+            <span>
+              ${new Date(m.ts).toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" })}
+              ${mine ? `<button class="btn sm" data-delete="${esc(m.id)}" style="margin-left:6px;padding:2px 6px;font-size:10px;" title="Удалить">✕</button>` : ""}
+            </span>
           </div>
           ${m.text ? `<p class="msg-body">${esc(m.text)}</p>` : ""}
           ${attachmentHtml}
@@ -1570,6 +2133,10 @@ const CUSTOM_MP3_BASE64_2 = "data:audio/mpeg;base64,SUQzAwAAAABvdlRZRVIAAAAFAAAA
         bc?.postMessage({ type: "msg", payload: m });
         renderMessages();
       };
+    });
+
+    wrap.querySelectorAll("[data-delete]").forEach((btn) => {
+      btn.onclick = () => deleteMessage(btn.dataset.delete);
     });
   }
 
@@ -1922,6 +2489,14 @@ const CUSTOM_MP3_BASE64_2 = "data:audio/mpeg;base64,SUQzAwAAAABvdlRZRVIAAAAFAAAA
       bc.onmessage = async (ev) => {
         if (ev.data?.type === "msg" && ev.data.payload) {
           if (await ingestRemoteMessage(ev.data.payload)) { playTone("recv"); renderAll(); }
+        } else if (ev.data?.type === "msg_deleted" && ev.data.payload?.id) {
+          const delId = ev.data.payload.id;
+          const idx = state.messages.findIndex((m) => m.id === delId);
+          if (idx !== -1) {
+            state.messages.splice(idx, 1);
+            state.seenIds.delete(delId);
+            renderMessages();
+          }
         }
       };
     }
