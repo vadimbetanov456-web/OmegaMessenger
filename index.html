@@ -452,13 +452,14 @@
   }
 
   .msg-card {
-    position: relative; overflow: hidden;
+    position: relative;
   }
   .msg-card::after {
     content: ""; position: absolute; top: 0; left: 0; right: 0; bottom: 45%;
     background: linear-gradient(180deg, rgba(255,255,255,0.06) 0%, transparent 100%);
-    pointer-events: none;
+    pointer-events: none; z-index: 0;
   }
+  .msg-card > * { position: relative; z-index: 1; }
 
   /* Иконки/логотипы с тенью-отражением */
   .brand-wrap svg, .win31-logo-stage svg, .profile-avatar, .verify-badge {
