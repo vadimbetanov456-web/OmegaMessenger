@@ -265,7 +265,7 @@
       --bottom-h: 60px;
       --sidebar-w: 100%;
     }
-    html, body { font-size: 15px; }
+    html, body { font-size: 15px; height: 100dvh; overflow: hidden; }
     .header { padding: 0 10px; gap: 8px; }
     .brand-title { font-size: 15px; }
     .header-actions { gap: 6px; }
@@ -274,7 +274,6 @@
     #btnNewRoom { display: none; }
 
     .shell {
-      height: calc(100vh - var(--header-h) - var(--bottom-h));
       height: calc(100dvh - var(--header-h) - var(--bottom-h));
       margin-top: var(--header-h);
     }
@@ -297,7 +296,7 @@
     .messages-wrap {
       flex: 1 1 auto; min-height: 0;
       padding: 10px 8px; gap: 6px;
-      padding-bottom: 130px;
+      padding-bottom: calc(var(--bottom-h) + 70px + env(safe-area-inset-bottom, 0px));
     }
     .msg-card { max-width: 92%; padding: 8px 10px; }
 
